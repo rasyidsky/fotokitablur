@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kamera Interaktif: Animasi Raksasa</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-color: #222;
+            color: white;
+            font-family: sans-serif;
+            margin: 0;
+            padding: 10px;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        h1 {
+            font-size: 1.2rem;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        
+        #video-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            aspect-ratio: 4 / 3;
+            background-color: #fff;
+            padding: 10px;
+            border-radius: 20px;
+            box-shadow: 0px 10px 30px rgba(0,0,0,0.5);
+            box-sizing: border-box;
+            z-index: 5;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 12px;
+            transform: scaleX(-1);
+            transition: filter 0.3s ease;
+        }
+
+        .blur {
+            filter: blur(25px);
+        }
+
+        #status {
+            margin-top: 20px;
+            font-size: 1rem;
+            font-weight: bold;
+            text-align: center;
+            z-index: 10;
+        }
+
+        /* --- STYLE BARU: UKURAN ANIMASI RAKSASA --- */
+        .particle {
+            position: fixed;
+            pointer-events: none;
+            z-index: 999;
+            animation: ledakanRaksasa var(--durasi) ease-out forwards;
+        }
+
+        .love-thick {
+            font-size: var(--ukuran); /* Mengambil ukuran acak raksasa dari JS */
+            text-shadow: 0 0 20px #ff4757, 0 0 40px #ff7675, 0 0 60px #ff0000;
+        }
+
+        .flower-thick {
+            font-size: var(--ukuran); /* Mengambil ukuran acak raksasa dari JS */
+            text-shadow: 0 0 20px #ff78ac, 0 0 40px #ffb7b2, 0 0 60px #ff007f;
+        }
+
+        @keyframes ledakanRaksasa {
+            0% {
+                transform: translate(0, 0) scale(0.1) rotate(0deg);
+                opacity: 0;
+            }
+            15% {
+                opacity: 1;
+            }
+            85% {
+                opacity: 1;
+            }
+            100% {
+                /* Menyebar luas dan membesar hingga skala 1.8x dari ukuran aslinya */
+                transform: translate(var(--x-move), var(--y-move)) scale(1.8) rotate(var(--rotasi));
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h4>✌️=Blur | 🫶=Love Raksasa | ☝️👄=Bunga </h4>
+    
+    <div id="video-container">
+        <video id="webcam" autoplay playsinline></video>
+    </div>
+    
+    <div id="status">Status: Mencari Tangan...</div>
+
+    <script>
+        const videoElement = document.getElementById('webcam');
+        const statusElement = document.getElementById('status');
+        let intervalAnimasi;
+        let modeAktif = "";
+
+        function deteksiDuaJari(landmarks) {
+            const indexTip = landmarks[8].y;
+            const indexPip = landmarks[6].y;
+            const middleTip = landmarks[12].y;
+            const middlePip = landmarks[10].y;
+            const ringTip = landmarks[16].y;
+            const ringPip = landmarks[14].y;
+            const pinkyTip = landmarks[20].y;
+            const pinkyPip = landmarks[18].y;
+            return (indexTip < indexPip) && (middleTip < middlePip) && (ringTip > ringPip) && (pinkyTip > pinkyPip);
+        }
+
+        function deteksiSimbolLove(hand1, hand2) {
+            const jarakJempol = Math.hypot(hand1[4].x - hand2[4].x, hand1[4].y - hand2[4].y);
+            const jarakTelunjuk = Math.hypot(hand1[8].x - hand2[8].x, hand1[8].y - hand2[8].y);
+            return jarakJempol < 0.15 && jarakTelunjuk < 0.18;
+        }
+
+        function deteksiMenyentuhGigi(landmarks) {
+            const indexTip = landmarks[8];
+            const diAreaMulutX = indexTip.x > 0.42 && indexTip.x < 0.58;
+            const diAreaMulutY = indexTip.y > 0.48 && indexTip.y < 0.68;
+            return diAreaMulutX && diAreaMulutY;
+        }
+
+        function mulaiAnimasi(jenis) {
+            if (modeAktif === jenis) return; 
+            stopAnimasi();
+            modeAktif = jenis;
+
+            intervalAnimasi = setInterval(() => {
+                for(let i = 0; i < 2; i++) {
+                    const partikel = document.createElement('div');
+                    partikel.classList.add('particle');
+                    
+                    if (jenis === 'love') {
+                        partikel.innerHTML = '❤️';
+                        partikel.classList.add('love-thick');
+                    } else if (jenis === 'bunga') {
+                        partikel.innerHTML = '🌸';
+                        partikel.classList.add('flower-thick');
+                    }
+
+                    // Posisi spawn pas di tengah layar
+                    partikel.style.left = (window.innerWidth / 2) + 'px';
+                    partikel.style.top = (window.innerHeight / 2) + 'px';
+                    
+                    // UKURAN BARU: Diperbesar drastis acak antara 5rem sampai 9rem!
+                    const ukuranRaksasa = (Math.random() * 4 + 5) + 'rem';
+                    partikel.style.setProperty('--ukuran', ukuranRaksasa);
+
+                    // Arah sebaran ledakan yang sangat luas
+                    const sudut = Math.random() * Math.PI * 2;
+                    const jarakLedakan = Math.random() * 500 + 200; 
+                    const xMove = Math.cos(sudut) * jarakLedakan + 'px';
+                    const yMove = Math.sin(sudut) * jarakLedakan + 'px';
+
+                    partikel.style.setProperty('--x-move', xMove);
+                    partikel.style.setProperty('--y-move', yMove);
+                    partikel.style.setProperty('--rotasi', (Math.random() * 540 - 270) + 'deg');
+                    partikel.style.setProperty('--durasi', (Math.random() * 0.4 + 1.2) + 's'); 
+                    
+                    document.body.appendChild(partikel);
+                    
+                    setTimeout(() => partikel.remove(), 1600);
+                }
+            }, 30); // Kecepatan spawn tetap rapat (30ms sekali)
+        }
+
+        function stopAnimasi() {
+            clearInterval(intervalAnimasi);
+            intervalAnimasi = null;
+            modeAktif = "";
+        }
+
+        function onResults(results) {
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                
+                if (results.multiHandLandmarks.length === 1) {
+                    if (deteksiMenyentuhGigi(results.multiHandLandmarks[0])) {
+                        videoElement.classList.remove('blur');
+                        statusElement.innerText = "Status: 🌸 BUNGA RAKSASA MEKAR! 🌸";
+                        statusElement.style.color = "#ff78ac";
+                        mulaiAnimasi('bunga');
+                        return;
+                    }
+                }
+
+                if (results.multiHandLandmarks.length === 2) {
+                    const t1 = results.multiHandLandmarks[0];
+                    const t2 = results.multiHandLandmarks[1];
+
+                    if (deteksiSimbolLove(t1, t2)) {
+                        videoElement.classList.remove('blur');
+                        statusElement.innerText = "Status: ❤️ LOVE RAKSASA AKTIF! ❤️";
+                        statusElement.style.color = "#ff4757";
+                        mulaiAnimasi('love');
+                        return;
+                    }
+
+                    if (deteksiDuaJari(t1) && deteksiDuaJari(t2)) {
+                        videoElement.classList.add('blur');
+                        statusElement.innerText = "Status: BLUR (Dua Tangan Angkat 2 Jari)";
+                        statusElement.style.color = "#ffa502";
+                        stopAnimasi();
+                        return;
+                    }
+                }
+
+                videoElement.classList.remove('blur');
+                statusElement.innerText = "Status: Menunggu pose...";
+                statusElement.style.color = "white";
+                stopAnimasi();
+
+            } else {
+                videoElement.classList.remove('blur');
+                statusElement.innerText = "Status: Mencari Tangan...";
+                statusElement.style.color = "white";
+                stopAnimasi();
+            }
+        }
+
+        const hands = new Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+        });
+
+        hands.setOptions({
+            maxNumHands: 2, 
+            modelComplexity: 1,
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+        });
+
+        hands.onResults(onResults);
+
+        const camera = new Camera(videoElement, {
+            onFrame: async () => {
+                await hands.send({ image: videoElement });
+            },
+            width: 640,
+            height: 480,
+            facingMode: 'user'
+        });
+        camera.start().catch(err => alert("Jalankan lewat Live Server!"));
+    </script>
+</body>
+</html>
